@@ -1,0 +1,12 @@
+services:
+  senay:
+    build: .
+    env_file: .env
+    volumes:
+      - ./senay.db:/app/senay.db
+      - ./model:/app/model
+      - ./logs:/app/logs
+      - ./tg_session.session:/app/tg_session.session
+    ports:
+      - "8501:8501"
+    restart: unless-stopped

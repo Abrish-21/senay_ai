@@ -1,0 +1,8 @@
+.env
+senay.db
+__pycache__/
+*.py[cod]
+model/
+tg_session.session
+logs/*
+!logs/.gitkeep
