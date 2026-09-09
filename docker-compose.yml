@@ -9,4 +9,5 @@ services:
       - ./tg_session.session:/app/tg_session.session
     ports:
       - "8501:8501"
+      - "8000:8000"
     restart: unless-stopped

@@ -11,4 +11,5 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 RUN chmod +x startup.sh
 EXPOSE 8501
+EXPOSE 8000
 CMD ["./startup.sh"]

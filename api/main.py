@@ -1,0 +1,213 @@
+"""FastAPI service exposing SENAY data and operational controls."""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import datetime, timezone
+from typing import Any
+
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+
+from db import dashboard_metrics, get_connection, harmful_posts_since, init_db, insert_feedback, query_rows
+
+app = FastAPI(
+    title="SENAY API",
+    description="Amharic harmful narrative monitoring API for ECYDO.",
+    version="1.0.0",
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+class ClassificationRequest(BaseModel):
+    """Request body for live Amharic text classification."""
+
+    text: str = Field(min_length=1, max_length=20_000)
+
+
+class FeedbackRequest(BaseModel):
+    """Request body for dashboard classification feedback."""
+
+    post_id: int = Field(gt=0)
+    correct_label: str
+    notes: str = Field(default="", max_length=5_000)
+
+
+def _run_async(coroutine: Any) -> None:
+    """Run an async operation from a FastAPI background task."""
+    asyncio.run(coroutine)
+
+
+@app.on_event("startup")
+def startup() -> None:
+    """Initialize the idempotent SENAY database on API startup."""
+    init_db()
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    """Return a lightweight service health response."""
+    with get_connection() as connection:
+        connection.execute("SELECT 1").fetchone()
+    return {"status": "ok", "service": "senay-api"}
+
+
+@app.get("/api/metrics")
+def metrics() -> dict[str, Any]:
+    """Return all-time and recent dashboard metric values."""
+    values = dashboard_metrics()
+    values["today_harmful"] = harmful_posts_since(24)
+    values["week_harmful"] = harmful_posts_since(24 * 7)
+    return values
+
+
+@app.get("/api/trends")
+def trends(days: int = Query(default=30, ge=1, le=365)) -> list[dict[str, Any]]:
+    """Return daily harmful-category counts for the requested period."""
+    return query_rows(
+        """
+        SELECT substr(timestamp, 1, 10) AS date, category, COUNT(*) AS count
+        FROM posts
+        WHERE is_harmful = 1
+          AND timestamp >= strftime('%Y-%m-%dT%H:%M:%f+00:00', 'now', ?)
+          AND category IN (?, ?, ?)
+        GROUP BY date, category ORDER BY date
+        """,
+        (f"-{days} days", "GBV_HARMFUL", "FGM_HARMFUL", "SRH_HARMFUL"),
+    )
+
+
+@app.get("/api/categories")
+def categories() -> list[dict[str, Any]]:
+    """Return all-time harmful category totals."""
+    return query_rows(
+        """
+        SELECT category, COUNT(*) AS count FROM posts
+        WHERE is_harmful = 1 AND category IN (?, ?, ?)
+        GROUP BY category ORDER BY count DESC
+        """,
+        ("GBV_HARMFUL", "FGM_HARMFUL", "SRH_HARMFUL"),
+    )
+
+
+@app.get("/api/channels")
+def channels(limit: int = Query(default=10, ge=1, le=100)) -> list[dict[str, Any]]:
+    """Return channels ranked by harmful-post volume."""
+    return query_rows(
+        """
+        SELECT source_name, platform, COUNT(*) AS harmful_count
+        FROM posts WHERE is_harmful = 1
+        GROUP BY source_name, platform
+        ORDER BY harmful_count DESC LIMIT ?
+        """,
+        (limit,),
+    )
+
+
+@app.get("/api/posts")
+def posts(
+    category: str | None = None,
+    platform: str | None = None,
+    limit: int = Query(default=50, ge=1, le=200),
+) -> list[dict[str, Any]]:
+    """Return recent harmful posts with optional category/platform filters."""
+    clauses = ["is_harmful = 1"]
+    parameters: list[Any] = []
+    if category:
+        clauses.append("category = ?")
+        parameters.append(category)
+    if platform:
+        clauses.append("platform = ?")
+        parameters.append(platform)
+    parameters.append(limit)
+    return query_rows(
+        f"""
+        SELECT id, timestamp, source_name, platform, category, confidence, text
+        FROM posts WHERE {' AND '.join(clauses)}
+        ORDER BY timestamp DESC LIMIT ?
+        """,
+        tuple(parameters),
+    )
+
+
+@app.get("/api/spikes")
+def spikes(limit: int = Query(default=20, ge=1, le=100)) -> list[dict[str, Any]]:
+    """Return recent recorded spike events."""
+    return query_rows(
+        """
+        SELECT id, alerted_at AS date, source_name AS channel, platform,
+               post_count AS harmful_posts, baseline_count AS baseline,
+               CASE WHEN baseline_count > 0
+                    THEN ROUND(CAST(post_count AS REAL) / baseline_count, 1)
+                    ELSE post_count END AS multiplier
+        FROM spike_events ORDER BY alerted_at DESC LIMIT ?
+        """,
+        (limit,),
+    )
+
+
+@app.post("/api/classify")
+def classify(request: ClassificationRequest) -> dict[str, Any]:
+    """Classify one Amharic text without storing it."""
+    from classifier.inference import classify_single_post
+
+    try:
+        return classify_single_post(request.text)
+    except (FileNotFoundError, RuntimeError, ValueError) as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.post("/api/feedback", status_code=201)
+def feedback(request: FeedbackRequest) -> dict[str, str]:
+    """Store staff feedback for a classified post."""
+    valid_labels = {"GBV_HARMFUL", "FGM_HARMFUL", "SRH_HARMFUL", "SAFE"}
+    if request.correct_label not in valid_labels:
+        raise HTTPException(status_code=422, detail="Unsupported classification label.")
+    with get_connection() as connection:
+        exists = connection.execute(
+            "SELECT 1 FROM posts WHERE id = ?", (request.post_id,)
+        ).fetchone()
+    if not exists:
+        raise HTTPException(status_code=404, detail="Post not found.")
+    insert_feedback(request.post_id, request.correct_label, request.notes)
+    return {"status": "saved"}
+
+
+@app.post("/api/pipeline", status_code=202)
+def pipeline(background_tasks: BackgroundTasks) -> dict[str, str]:
+    """Start the complete scraper/classifier/spike pipeline in the background."""
+    from scheduler.cron import run_pipeline_now
+
+    background_tasks.add_task(run_pipeline_now)
+    return {"status": "started"}
+
+
+@app.post("/api/classify-unclassified", status_code=202)
+def classify_unclassified(background_tasks: BackgroundTasks) -> dict[str, str]:
+    """Start classification of all unclassified posts in the background."""
+    from classifier.inference import classify_unclassified_posts
+
+    background_tasks.add_task(classify_unclassified_posts)
+    return {"status": "started"}
+
+
+@app.post("/api/digest", status_code=202)
+def digest(background_tasks: BackgroundTasks) -> dict[str, str]:
+    """Start weekly digest generation and delivery in the background."""
+    from digest.weekly_digest import run_weekly_digest
+
+    background_tasks.add_task(run_weekly_digest)
+    return {"status": "started"}
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run("api.main:app", host="0.0.0.0", port=8000, reload=False)

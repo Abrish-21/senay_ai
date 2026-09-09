@@ -24,7 +24,7 @@ dashboard every day. SENAY currently stores and processes Amharic content only.
                          ┌─────────────────────┼─────────────────────┐
                          ▼                     ▼                     ▼
                     Dashboard             Spike Alerts          Weekly Digest
-                    (Streamlit)        (Telegram Bot)       (Email + Telegram)
+                  (React + API)         (Telegram Bot)       (Email + Telegram)
 ```
 
 ## Quick Start
@@ -40,6 +40,37 @@ dashboard every day. SENAY currently stores and processes Amharic content only.
 For local development, install `requirements.txt`, initialize the database with
 `python db.py`, and run `streamlit run dashboard/app.py`. The scheduled worker
 can be started separately with `python scheduler/cron.py`.
+
+## React Frontends
+
+The public landing page and staff dashboard share a React-based frontend under
+`web/` while remaining independently deployable:
+
+- `web/landing` — public storytelling page, preserving the refined landing-page
+  layout and interactions.
+- `web/dashboard` — responsive staff dashboard with SENAY's shared design
+  language, charts, flagged-post review, spike alerts, and live classifier demo.
+
+For a local preview without Node installed, serve each directory with any static
+server:
+
+```bash
+python -m http.server 4183 --directory web/landing
+python -m http.server 4184 --directory web/dashboard
+```
+
+The checked-in bundles are browser-ready React output. In a normal Node
+deployment, replace the Deno bundle step with the team's preferred Vite
+pipeline; JSX source remains in each app's `src/` directory.
+
+## Backend API
+
+The React dashboard connects to the FastAPI service in `api/main.py`. Start it
+locally with `python api/main.py` or `uvicorn api.main:app --port 8000`.
+The service exposes `/health`, metrics, trends, categories, channels, posts,
+spike events, live classification, feedback, and background pipeline controls.
+Set `window.SENAY_API_BASE` before the dashboard bundle loads when the API is
+hosted on a different origin.
 
 ## Getting Credentials
 
