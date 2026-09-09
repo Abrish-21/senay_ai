@@ -2,7 +2,7 @@
 
 ## Project
 Amharic harmful narrative classifier and monitoring system for Ethiopian CSO (ECYDO).
-Built for Code for Africa fellowship.
+Built for ECYDO operational use.
 
 ## Stack
 - Python 3.11

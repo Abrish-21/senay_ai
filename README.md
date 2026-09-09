@@ -109,12 +109,12 @@ Set `active = 0` to pause a source without deleting its history:
 UPDATE channels SET active = 0 WHERE identifier = 'public_channel_name';
 ```
 
-## How to Retrain the Classifier
+## Classifier Operations
 
-Prepare a reviewed Amharic dataset with the four labels
+Prepare reviewed Amharic examples with the four labels
 `GBV_HARMFUL`, `FGM_HARMFUL`, `SRH_HARMFUL`, and `SAFE`. Fine-tune an
-XLM-RoBERTa model using the project’s training workflow, evaluate macro F1 on a
-held-out set, and replace the contents of `./model/` with the exported
+XLM-RoBERTa model using your internal training workflow, evaluate macro F1 on a
+held-out validation set, and replace the contents of `./model/` with the exported
 Transformers model files. Restart the scheduler and dashboard after replacing
 the model. Keep training data and checkpoints outside version control.
 
