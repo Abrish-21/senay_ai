@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import sqlite3
 from pathlib import Path
-from typing import Final
+from datetime import datetime, timezone
+from typing import Any, Final
 
 from config import DB_PATH
 
@@ -67,6 +68,55 @@ def init_db(db_path: Path | str = DB_PATH) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with get_connection(path) as connection:
         connection.executescript(SCHEMA)
+
+
+def query_rows(query: str, parameters: tuple[Any, ...] = ()) -> list[dict[str, Any]]:
+    """Run a parameterized read query and return dictionaries for dashboard use."""
+    with get_connection() as connection:
+        return [dict(row) for row in connection.execute(query, parameters).fetchall()]
+
+
+def insert_feedback(post_id: int, correct_label: str, notes: str = "") -> None:
+    """Store dashboard feedback with a UTC timestamp."""
+    with get_connection() as connection:
+        connection.execute(
+            """
+            INSERT INTO feedback (post_id, reported_label, correct_label, reported_at, notes)
+            VALUES (?, NULL, ?, ?, ?)
+            """,
+            (post_id, correct_label, datetime.now(timezone.utc).isoformat(), notes),
+        )
+
+
+def dashboard_metrics() -> dict[str, Any]:
+    """Return all-time dashboard metric values."""
+    rows = query_rows(
+        """
+        SELECT
+            (SELECT COUNT(*) FROM posts) AS total_posts,
+            (SELECT COUNT(*) FROM posts WHERE is_harmful = 1) AS harmful_posts,
+            (SELECT COUNT(*) FROM channels WHERE active = 1) AS active_channels,
+            (SELECT MAX(timestamp) FROM posts) AS last_scrape
+        """
+    )
+    return rows[0] if rows else {
+        "total_posts": 0, "harmful_posts": 0, "active_channels": 0, "last_scrape": None
+    }
+
+
+def harmful_posts_since(hours: int) -> int:
+    """Count harmful posts created within the requested number of past hours."""
+    if hours <= 0:
+        raise ValueError("hours must be greater than zero.")
+    rows = query_rows(
+        """
+        SELECT COUNT(*) AS count FROM posts
+        WHERE is_harmful = 1
+          AND timestamp >= strftime('%Y-%m-%dT%H:%M:%f+00:00', 'now', ?)
+        """,
+        (f"-{hours} hours",),
+    )
+    return int(rows[0]["count"]) if rows else 0
 
 
 if __name__ == "__main__":

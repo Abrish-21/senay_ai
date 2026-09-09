@@ -19,3 +19,7 @@ records each alert in `spike_events` to prevent duplicate notifications.
 Milestone 6 generates a seven-day digest with category totals, leading harmful
 channels, representative flagged posts, and newly observed sources. It delivers
 the digest as UTF-8 email and Telegram messages.
+
+The Streamlit dashboard presents overview metrics, trends, category and channel
+charts, recent flagged posts, live classification, spike history, and feedback
+capture. Run it with `streamlit run dashboard/app.py`.
