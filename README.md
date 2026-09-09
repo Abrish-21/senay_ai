@@ -26,3 +26,9 @@ capture. Run it with `streamlit run dashboard/app.py`.
 
 The scheduler runs the complete pipeline daily at 02:00 UTC and sends the
 weekly digest every Monday at 07:00 UTC. Start it with `python scheduler/cron.py`.
+
+For Docker deployment, copy `.env.example` to `.env`, place the fine-tuned model
+under `./model/`, and run `docker-compose up --build`. The container starts both
+the scheduler and Streamlit dashboard, persists the SQLite database, logs, model
+mount, and Telegram session, and exposes the dashboard at
+`http://localhost:8501`.
