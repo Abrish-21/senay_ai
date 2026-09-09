@@ -40,7 +40,9 @@ def _float(name: str, default: float) -> float:
         raise RuntimeError(f"{name} must be a number, got {value!r}.") from exc
 
 
-TG_API_ID: Final[str] = _required("TG_API_ID")
+TG_API_ID: Final[int] = _integer("TG_API_ID", 0)
+if TG_API_ID <= 0:
+    raise RuntimeError("TG_API_ID must be a positive integer.")
 TG_API_HASH: Final[str] = _required("TG_API_HASH")
 TG_BOT_TOKEN: Final[str] = _required("TG_BOT_TOKEN")
 TG_ALERT_CHAT_ID: Final[str] = _required("TG_ALERT_CHAT_ID")
