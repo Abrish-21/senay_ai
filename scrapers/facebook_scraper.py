@@ -149,7 +149,9 @@ def _request_posts(page_id: str, url: str | None = None) -> dict[str, Any]:
             LOGGER.warning("Facebook rate limit for page %s; retrying in 60 seconds.", page_id)
             time.sleep(60)
             continue
-        raise RuntimeError(str(error.get("message", error)))
+        raise RuntimeError(
+            f"Facebook API error {code}: {error.get('message', error)}"
+        )
     raise RuntimeError(f"Facebook request failed for page {page_id}.")
 
 
