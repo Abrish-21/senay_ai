@@ -23,3 +23,6 @@ the digest as UTF-8 email and Telegram messages.
 The Streamlit dashboard presents overview metrics, trends, category and channel
 charts, recent flagged posts, live classification, spike history, and feedback
 capture. Run it with `streamlit run dashboard/app.py`.
+
+The scheduler runs the complete pipeline daily at 02:00 UTC and sends the
+weekly digest every Monday at 07:00 UTC. Start it with `python scheduler/cron.py`.
