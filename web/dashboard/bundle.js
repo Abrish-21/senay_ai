@@ -6794,7 +6794,15 @@ function App() {
     className: "side-button",
     onClick: () => runAction("Pipeline", "/api/pipeline"),
     disabled: Boolean(busy)
-  }, "Run pipeline \u2197"))), /* @__PURE__ */ We.createElement("main", {
+  }, "Run pipeline \u2197"), /* @__PURE__ */ We.createElement("button", {
+    className: "side-button",
+    onClick: () => runAction("Classification", "/api/classify-unclassified"),
+    disabled: Boolean(busy)
+  }, "Classify queue \u2197"), /* @__PURE__ */ We.createElement("button", {
+    className: "side-button",
+    onClick: () => runAction("Digest", "/api/digest"),
+    disabled: Boolean(busy)
+  }, "Send digest \u2197"))), /* @__PURE__ */ We.createElement("main", {
     className: "main"
   }, /* @__PURE__ */ We.createElement("header", {
     className: "topbar"

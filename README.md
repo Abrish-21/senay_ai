@@ -80,7 +80,8 @@ hosted on a different origin.
   `TG_BOT_TOKEN`. Add the bot to the alert chat and set `TG_ALERT_CHAT_ID`.
 - **Facebook Graph API:** create a Meta developer app, request access to the
   public pages ECYDO is authorized to monitor, and set the resulting token as
-  `FB_ACCESS_TOKEN`. Tokens must be renewed before expiry.
+  `FB_ACCESS_TOKEN`. Tokens must be renewed before expiry. Until configured,
+  Facebook collection is skipped while Telegram monitoring continues normally.
 - **SMTP:** use an SMTP provider. Gmail App Passwords are recommended over a
   normal account password. Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, and
   `SMTP_PASSWORD`.
