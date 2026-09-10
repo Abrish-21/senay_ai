@@ -153,6 +153,11 @@ async def run_telegram_scraper() -> None:
     errors = 0
 
     async with TelegramClient(SESSION_PATH, TG_API_ID, TG_API_HASH) as client:
+        if not await client.is_user_authorized():
+            raise RuntimeError(
+                "Telegram session is not authenticated. Run this scraper interactively "
+                "once and complete the phone-code login to create tg_session.session."
+            )
         for channel in channels:
             try:
                 new_posts += await _scrape_channel(client, channel)

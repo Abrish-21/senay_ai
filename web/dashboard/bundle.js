@@ -6748,9 +6748,12 @@ function App() {
     setBusy(name);
     fetch(`${API_BASE}${endpoint}`, {
       method: "POST"
-    }).then((response) => {
-      if (!response.ok) throw new Error("Action failed");
-    }).then(() => setStatus(`${name} started \xB7 refresh shortly`)).catch(() => setStatus(`${name} could not start`)).finally(() => setBusy(""));
+    }).then(async (response) => {
+      if (!response.ok) {
+        const detail = await response.json().catch(() => ({}));
+        throw new Error(detail.detail || "Action failed");
+      }
+    }).then(() => setStatus(`${name} started \xB7 refresh shortly`)).catch((error) => setStatus(`${name} could not start: ${error.message}`)).finally(() => setBusy(""));
   };
   const classify = () => {
     if (!demoText.trim()) return;

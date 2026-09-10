@@ -69,9 +69,9 @@ function App() {
   const runAction = (name, endpoint) => {
     setBusy(name);
     fetch(`${API_BASE}${endpoint}`, { method: "POST" })
-      .then((response) => { if (!response.ok) throw new Error("Action failed"); })
+      .then(async (response) => { if (!response.ok) { const detail = await response.json().catch(() => ({})); throw new Error(detail.detail || "Action failed"); } })
       .then(() => setStatus(`${name} started · refresh shortly`))
-      .catch(() => setStatus(`${name} could not start`))
+      .catch((error) => setStatus(`${name} could not start: ${error.message}`))
       .finally(() => setBusy(""));
   };
 

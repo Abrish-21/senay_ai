@@ -156,10 +156,12 @@ def spikes(limit: int = Query(default=20, ge=1, le=100)) -> list[dict[str, Any]]
 @app.post("/api/classify")
 def classify(request: ClassificationRequest) -> dict[str, Any]:
     """Classify one Amharic text without storing it."""
-    from classifier.inference import classify_single_post
-
     try:
+        from classifier.inference import classify_single_post
         return classify_single_post(request.text)
+    except (ModuleNotFoundError, NameError) as error:
+        dependency = getattr(error, "name", "runtime")
+        raise HTTPException(status_code=503, detail=f"Classifier dependency is unavailable: {dependency}") from error
     except (FileNotFoundError, RuntimeError, ValueError) as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
 
@@ -183,8 +185,10 @@ def feedback(request: FeedbackRequest) -> dict[str, str]:
 @app.post("/api/pipeline", status_code=202)
 def pipeline(background_tasks: BackgroundTasks) -> dict[str, str]:
     """Start the complete scraper/classifier/spike pipeline in the background."""
-    from scheduler.cron import run_pipeline_now
-
+    try:
+        from scheduler.cron import run_pipeline_now
+    except ModuleNotFoundError as error:
+        raise HTTPException(status_code=503, detail=f"Pipeline dependency is unavailable: {error.name}") from error
     background_tasks.add_task(run_pipeline_now)
     return {"status": "started"}
 
@@ -192,8 +196,11 @@ def pipeline(background_tasks: BackgroundTasks) -> dict[str, str]:
 @app.post("/api/classify-unclassified", status_code=202)
 def classify_unclassified(background_tasks: BackgroundTasks) -> dict[str, str]:
     """Start classification of all unclassified posts in the background."""
-    from classifier.inference import classify_unclassified_posts
-
+    try:
+        from classifier.inference import classify_unclassified_posts
+    except (ModuleNotFoundError, NameError) as error:
+        dependency = getattr(error, "name", "runtime")
+        raise HTTPException(status_code=503, detail=f"Classifier dependency is unavailable: {dependency}") from error
     background_tasks.add_task(classify_unclassified_posts)
     return {"status": "started"}
 
@@ -201,8 +208,10 @@ def classify_unclassified(background_tasks: BackgroundTasks) -> dict[str, str]:
 @app.post("/api/digest", status_code=202)
 def digest(background_tasks: BackgroundTasks) -> dict[str, str]:
     """Start weekly digest generation and delivery in the background."""
-    from digest.weekly_digest import run_weekly_digest
-
+    try:
+        from digest.weekly_digest import run_weekly_digest
+    except ModuleNotFoundError as error:
+        raise HTTPException(status_code=503, detail=f"Digest dependency is unavailable: {error.name}") from error
     background_tasks.add_task(run_weekly_digest)
     return {"status": "started"}
 
