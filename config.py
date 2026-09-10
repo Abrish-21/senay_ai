@@ -24,7 +24,7 @@ def _required(name: str) -> str:
 
 def _integer(name: str, default: int) -> int:
     """Read an integer environment variable with a descriptive error."""
-    value = os.getenv(name, str(default)).strip()
+    value = os.getenv(name, str(default)).strip() or str(default)
     try:
         return int(value)
     except ValueError as exc:
@@ -46,18 +46,16 @@ if TG_API_ID <= 0:
 TG_API_HASH: Final[str] = _required("TG_API_HASH")
 TG_BOT_TOKEN: Final[str] = _required("TG_BOT_TOKEN")
 TG_ALERT_CHAT_ID: Final[str] = _required("TG_ALERT_CHAT_ID")
-FB_ACCESS_TOKEN: Final[str] = _required("FB_ACCESS_TOKEN")
-SMTP_HOST: Final[str] = _required("SMTP_HOST")
+FB_ACCESS_TOKEN: Final[str] = os.getenv("FB_ACCESS_TOKEN", "").strip()
+SMTP_HOST: Final[str] = os.getenv("SMTP_HOST", "").strip()
 SMTP_PORT: Final[int] = _integer("SMTP_PORT", 587)
-SMTP_USER: Final[str] = _required("SMTP_USER")
-SMTP_PASSWORD: Final[str] = _required("SMTP_PASSWORD")
+SMTP_USER: Final[str] = os.getenv("SMTP_USER", "").strip()
+SMTP_PASSWORD: Final[str] = os.getenv("SMTP_PASSWORD", "").strip()
 DIGEST_EMAIL_RECIPIENTS: Final[tuple[str, ...]] = tuple(
     address.strip()
-    for address in _required("DIGEST_EMAIL_RECIPIENTS").split(",")
+    for address in os.getenv("DIGEST_EMAIL_RECIPIENTS", "").split(",")
     if address.strip()
 )
-if not DIGEST_EMAIL_RECIPIENTS:
-    raise RuntimeError("DIGEST_EMAIL_RECIPIENTS must contain at least one address.")
 
 MODEL_PATH: Final[Path] = Path(os.getenv("MODEL_PATH", "./model"))
 DB_PATH: Final[Path] = Path(os.getenv("DB_PATH", "./senay.db"))

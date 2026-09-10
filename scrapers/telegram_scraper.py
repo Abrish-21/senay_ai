@@ -15,8 +15,9 @@ from db import get_connection, init_db
 
 LOGGER = logging.getLogger(__name__)
 SEED_CHANNELS: Final[list[dict[str, str]]] = [
-    {"identifier": "example_channel_1", "display_name": "Example Channel 1"},
-    {"identifier": "example_channel_2", "display_name": "Example Channel 2"},
+    {"identifier": "EthPHI", "display_name": "Ethiopian Public Health Institute"},
+    {"identifier": "bbcamharicofficial", "display_name": "BBC Amharic"},
+    {"identifier": "EthiopianNewsA", "display_name": "Ethiopian News Agency"},
 ]
 SESSION_PATH: Final[str] = "./tg_session.session"
 

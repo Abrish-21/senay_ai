@@ -205,6 +205,10 @@ def run_facebook_scraper() -> None:
     """Scrape all active public Facebook pages and print a run summary."""
     _configure_logging()
     init_db()
+    if not FB_ACCESS_TOKEN:
+        LOGGER.warning("Facebook scraper skipped: FB_ACCESS_TOKEN is not configured.")
+        print("✓ Facebook scrape skipped: FB_ACCESS_TOKEN is not configured")
+        return
     _seed_pages()
     pages = _active_pages()
     new_posts = 0

@@ -180,6 +180,9 @@ def format_digest_text(data: dict[str, Any]) -> str:
 
 def send_digest_email(digest_text: str) -> None:
     """Send the digest as UTF-8 plain text email, logging SMTP failures."""
+    if not all((SMTP_HOST, SMTP_USER, SMTP_PASSWORD, DIGEST_EMAIL_RECIPIENTS)):
+        LOGGER.warning("Weekly digest email skipped: SMTP configuration is incomplete.")
+        return
     message = MIMEText(digest_text, "plain", "utf-8")
     message["Subject"] = "SENAY Weekly Digest"
     message["From"] = SMTP_USER

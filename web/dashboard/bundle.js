@@ -6641,81 +6641,13 @@ var categories = {
     color: "#637f72"
   }
 };
-var posts = [
-  {
-    id: 1842,
-    source: "\u12E8\u1324\u1293 \u12CD\u12ED\u12ED\u1275",
-    platform: "Telegram",
-    category: "SRH_HARMFUL",
-    confidence: 0.96,
-    time: "12 min ago",
-    text: "\u12E8\u1270\u1233\u1233\u1271 \u1218\u1228\u1303\u12CE\u127D \u12C8\u1323\u1276\u127D\u1295 \u12A0\u12F0\u130B \u120B\u12ED \u12ED\u1325\u120B\u1209\u1362"
-  },
-  {
-    id: 1839,
-    source: "Addis Community",
-    platform: "Facebook",
-    category: "GBV_HARMFUL",
-    confidence: 0.91,
-    time: "48 min ago",
-    text: "\u1234\u1276\u127D \u1235\u1208 \u1325\u1243\u1275 \u122A\u1356\u122D\u1275 \u121B\u12F5\u1228\u130D \u12E8\u1208\u1263\u1278\u12CD\u121D \u12E8\u121A\u120D \u1218\u120D\u12D5\u12AD\u1275\u1362"
-  },
-  {
-    id: 1835,
-    source: "\u12A0\u121B\u122B \u1263\u1205\u120D",
-    platform: "Telegram",
-    category: "FGM_HARMFUL",
-    confidence: 0.88,
-    time: "2 hrs ago",
-    text: "\u12ED\u1205 \u12E8\u1246\u12E8 \u12A0\u1230\u122B\u122D \u1324\u1293\u121B \u1290\u12CD \u12E8\u121A\u120D \u12E8\u1270\u1233\u1233\u1270 \u1325\u12EB\u1244\u1362"
-  },
-  {
-    id: 1828,
-    source: "Youth Voice",
-    platform: "Facebook",
-    category: "SRH_HARMFUL",
-    confidence: 0.84,
-    time: "4 hrs ago",
-    text: "\u1235\u1208 \u1324\u1293 \u12A5\u1293 \u12E8\u12C8\u122D \u12A0\u1260\u1263 \u12E8\u121A\u1230\u122B\u132D \u1210\u1230\u1270\u129B \u1218\u1228\u1303\u1362"
-  }
-];
-var trend = [
-  18,
-  25,
-  21,
-  34,
-  31,
-  46,
-  39,
-  52,
-  48,
-  61,
-  55,
-  67
-];
 var API_BASE = window.SENAY_API_BASE || "http://127.0.0.1:8000";
-function Sparkline() {
-  const points = trend.map((value, index) => `${index * 9},${72 - value}`).join(" ");
-  return /* @__PURE__ */ We.createElement("svg", {
-    className: "sparkline",
-    viewBox: "0 0 100 80",
-    preserveAspectRatio: "none"
-  }, /* @__PURE__ */ We.createElement("polyline", {
-    points,
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: "2.5",
-    vectorEffect: "non-scaling-stroke"
-  }));
-}
 function Donut({ values }) {
-  let offset = 0;
   const total = Object.values(values).reduce((sum, value) => sum + value, 0);
+  let offset = 0;
   const arcs = Object.entries(values).map(([key, value]) => {
-    const arc = `${value} ${total - value}`;
-    const dashOffset = -offset;
-    offset += total ? value / total * 100 : 0;
-    return /* @__PURE__ */ We.createElement("circle", {
+    const dash = total ? value / total * 239 : 0;
+    const circle = /* @__PURE__ */ We.createElement("circle", {
       key,
       cx: "50",
       cy: "50",
@@ -6723,9 +6655,11 @@ function Donut({ values }) {
       fill: "none",
       stroke: categories[key].color,
       strokeWidth: "12",
-      strokeDasharray: `${total ? value / total * 239 : 0} 239`,
-      strokeDashoffset: dashOffset * 2.39
+      strokeDasharray: `${dash} 239`,
+      strokeDashoffset: -offset
     });
+    offset += dash;
+    return circle;
   });
   return /* @__PURE__ */ We.createElement("div", {
     className: "donut-wrap"
@@ -6739,46 +6673,45 @@ function Donut({ values }) {
 }
 function App() {
   const [filter, setFilter] = Me("All");
+  const [range, setRange] = Me(30);
   const [demoText, setDemoText] = Me("");
   const [demoResult, setDemoResult] = Me(null);
-  const [apiPosts, setApiPosts] = Me(posts);
+  const [apiPosts, setApiPosts] = Me([]);
   const [metrics, setMetrics] = Me({
-    harmful_posts: 142,
-    total_posts: 2847,
-    active_channels: 52
+    harmful_posts: 0,
+    total_posts: 0,
+    active_channels: 0,
+    today_harmful: 0,
+    week_harmful: 0
   });
   const [categoryCounts, setCategoryCounts] = Me({
-    GBV_HARMFUL: 42,
-    FGM_HARMFUL: 27,
-    SRH_HARMFUL: 31
+    GBV_HARMFUL: 0,
+    FGM_HARMFUL: 0,
+    SRH_HARMFUL: 0
   });
   const [spikes, setSpikes] = Me([]);
-  De(() => {
-    Promise.all([
-      "metrics",
-      "posts?limit=50",
-      "categories",
-      "spikes?limit=2"
-    ].map((path) => fetch(`${API_BASE}/api/${path}`))).then(async ([metricsResponse, postsResponse, categoriesResponse, spikesResponse]) => {
-      if (![
-        metricsResponse,
-        postsResponse,
-        categoriesResponse,
-        spikesResponse
-      ].every((response) => response.ok)) throw new Error("API unavailable");
-      const liveMetrics = await metricsResponse.json();
-      const livePosts = await postsResponse.json();
-      const liveCategories = await categoriesResponse.json();
-      const liveSpikes = await spikesResponse.json();
+  const [trends, setTrends] = Me([]);
+  const [channels, setChannels] = Me([]);
+  const [status, setStatus] = Me("Connecting to SENAY API\u2026");
+  const [busy, setBusy] = Me("");
+  const loadData = () => {
+    setStatus("Refreshing live data\u2026");
+    return Promise.all([
+      fetch(`${API_BASE}/api/metrics`),
+      fetch(`${API_BASE}/api/posts?limit=50`),
+      fetch(`${API_BASE}/api/categories`),
+      fetch(`${API_BASE}/api/spikes?limit=20`),
+      fetch(`${API_BASE}/api/trends?days=${range}`),
+      fetch(`${API_BASE}/api/channels?limit=10`)
+    ]).then(async (responses) => {
+      if (responses.some((response) => !response.ok)) throw new Error("API request failed");
+      const [liveMetrics, livePosts, liveCategories, liveSpikes, liveTrends, liveChannels] = await Promise.all(responses.map((response) => response.json()));
       setMetrics(liveMetrics);
       setApiPosts(livePosts.map((post) => ({
-        id: post.id,
+        ...post,
+        platform: post.platform[0].toUpperCase() + post.platform.slice(1),
         source: post.source_name,
-        platform: `${post.platform[0].toUpperCase()}${post.platform.slice(1)}`,
-        category: post.category,
-        confidence: post.confidence || 0,
-        time: post.timestamp,
-        text: post.text
+        time: post.timestamp
       })));
       setCategoryCounts(liveCategories.reduce((counts, item) => ({
         ...counts,
@@ -6789,19 +6722,39 @@ function App() {
         SRH_HARMFUL: 0
       }));
       setSpikes(liveSpikes);
-    }).catch(() => {
-    });
-  }, []);
+      setTrends(liveTrends);
+      setChannels(liveChannels);
+      setStatus(`Live \xB7 updated ${(/* @__PURE__ */ new Date()).toLocaleTimeString()}`);
+    }).catch(() => setStatus("API unavailable \xB7 start FastAPI on port 8000"));
+  };
+  De(() => {
+    loadData();
+  }, [
+    range
+  ]);
   const filteredPosts = Ue(() => filter === "All" ? apiPosts : apiPosts.filter((post) => categories[post.category]?.label === filter), [
     filter,
     apiPosts
   ]);
-  const runPipeline = () => fetch(`${API_BASE}/api/pipeline`, {
-    method: "POST"
-  }).catch(() => {
-  });
+  const trendPath = Ue(() => {
+    const values = trends.map((row) => row.count);
+    if (!values.length) return "";
+    const max = Math.max(...values, 1);
+    return values.map((value, index) => `${index / Math.max(values.length - 1, 1) * 600},${155 - value / max * 135}`).join(" ");
+  }, [
+    trends
+  ]);
+  const runAction = (name, endpoint) => {
+    setBusy(name);
+    fetch(`${API_BASE}${endpoint}`, {
+      method: "POST"
+    }).then((response) => {
+      if (!response.ok) throw new Error("Action failed");
+    }).then(() => setStatus(`${name} started \xB7 refresh shortly`)).catch(() => setStatus(`${name} could not start`)).finally(() => setBusy(""));
+  };
   const classify = () => {
     if (!demoText.trim()) return;
+    setBusy("Classifying");
     fetch(`${API_BASE}/api/classify`, {
       method: "POST",
       headers: {
@@ -6810,10 +6763,7 @@ function App() {
       body: JSON.stringify({
         text: demoText
       })
-    }).then((response) => response.ok ? response.json() : Promise.reject(new Error("Classification unavailable"))).then(setDemoResult).catch(() => setDemoResult({
-      label: "SRH_HARMFUL",
-      confidence: 0.93
-    }));
+    }).then((response) => response.ok ? response.json() : Promise.reject(new Error("Classification unavailable"))).then(setDemoResult).catch(() => setStatus("Live classifier unavailable \xB7 verify model files and dependencies")).finally(() => setBusy(""));
   };
   return /* @__PURE__ */ We.createElement("div", {
     className: "app-shell"
@@ -6828,32 +6778,34 @@ function App() {
     href: "#overview"
   }, "\u25C8 ", /* @__PURE__ */ We.createElement("span", null, "Overview")), /* @__PURE__ */ We.createElement("a", {
     href: "#flagged"
-  }, "\u25CE ", /* @__PURE__ */ We.createElement("span", null, "Flagged posts"), /* @__PURE__ */ We.createElement("em", null, "24")), /* @__PURE__ */ We.createElement("a", {
+  }, "\u25CE ", /* @__PURE__ */ We.createElement("span", null, "Flagged posts"), /* @__PURE__ */ We.createElement("em", null, apiPosts.length)), /* @__PURE__ */ We.createElement("a", {
     href: "#sources"
   }, "\u2301 ", /* @__PURE__ */ We.createElement("span", null, "Sources")), /* @__PURE__ */ We.createElement("a", {
     href: "#alerts"
-  }, "\u25B3 ", /* @__PURE__ */ We.createElement("span", null, "Alerts"), /* @__PURE__ */ We.createElement("em", null, "3"))), /* @__PURE__ */ We.createElement("div", {
+  }, "\u25B3 ", /* @__PURE__ */ We.createElement("span", null, "Alerts"), /* @__PURE__ */ We.createElement("em", null, spikes.length))), /* @__PURE__ */ We.createElement("div", {
     className: "sidebar-bottom"
   }, /* @__PURE__ */ We.createElement("div", {
     className: "mini-status"
   }, /* @__PURE__ */ We.createElement("span", {
     className: "status-dot"
-  }), " Monitoring is live"), /* @__PURE__ */ We.createElement("div", {
+  }), " ", status), /* @__PURE__ */ We.createElement("div", {
     className: "side-meta"
-  }, "Last sync", /* @__PURE__ */ We.createElement("br", null), /* @__PURE__ */ We.createElement("strong", null, "Today, 09:42 UTC")), /* @__PURE__ */ We.createElement("button", {
+  }, "Last scrape", /* @__PURE__ */ We.createElement("br", null), /* @__PURE__ */ We.createElement("strong", null, metrics.last_scrape || "No posts yet")), /* @__PURE__ */ We.createElement("button", {
     className: "side-button",
-    onClick: runPipeline
+    onClick: () => runAction("Pipeline", "/api/pipeline"),
+    disabled: Boolean(busy)
   }, "Run pipeline \u2197"))), /* @__PURE__ */ We.createElement("main", {
     className: "main"
   }, /* @__PURE__ */ We.createElement("header", {
     className: "topbar"
   }, /* @__PURE__ */ We.createElement("div", null, /* @__PURE__ */ We.createElement("span", {
     className: "eyebrow"
-  }, "WEDNESDAY \xB7 10 SEPTEMBER 2026"), /* @__PURE__ */ We.createElement("h1", null, "Good morning, ECYDO."), /* @__PURE__ */ We.createElement("p", null, "Here\u2019s what SENAY is seeing across your monitored sources.")), /* @__PURE__ */ We.createElement("div", {
+  }, "SENAY OPERATIONS"), /* @__PURE__ */ We.createElement("h1", null, "Good morning, ECYDO."), /* @__PURE__ */ We.createElement("p", null, "Live intelligence from your monitored public sources.")), /* @__PURE__ */ We.createElement("div", {
     className: "top-actions"
   }, /* @__PURE__ */ We.createElement("button", {
     className: "icon-button",
-    onClick: () => window.location.reload()
+    onClick: loadData,
+    disabled: Boolean(busy)
   }, "\u21BB"), /* @__PURE__ */ We.createElement("div", {
     className: "avatar"
   }, "EC"))), /* @__PURE__ */ We.createElement("section", {
@@ -6865,17 +6817,13 @@ function App() {
     className: "metric-head"
   }, /* @__PURE__ */ We.createElement("span", null, "HARMFUL POSTS"), /* @__PURE__ */ We.createElement("span", {
     className: "metric-icon"
-  }, "\u2197")), /* @__PURE__ */ We.createElement("strong", null, metrics.harmful_posts), /* @__PURE__ */ We.createElement("small", null, /* @__PURE__ */ We.createElement("i", null, "+18.4%"), " vs. previous 7 days"), /* @__PURE__ */ We.createElement("div", {
-    className: "card-spark"
-  }, /* @__PURE__ */ We.createElement(Sparkline, null))), /* @__PURE__ */ We.createElement("article", {
+  }, "\u2197")), /* @__PURE__ */ We.createElement("strong", null, metrics.harmful_posts), /* @__PURE__ */ We.createElement("small", null, metrics.week_harmful, " in the last 7 days")), /* @__PURE__ */ We.createElement("article", {
     className: "metric-card"
   }, /* @__PURE__ */ We.createElement("div", {
     className: "metric-head"
   }, /* @__PURE__ */ We.createElement("span", null, "POSTS SCANNED"), /* @__PURE__ */ We.createElement("span", {
     className: "metric-icon"
-  }, "\u25CE")), /* @__PURE__ */ We.createElement("strong", null, metrics.total_posts.toLocaleString()), /* @__PURE__ */ We.createElement("small", null, /* @__PURE__ */ We.createElement("i", {
-    className: "good"
-  }, "+12.1%"), " this week"), /* @__PURE__ */ We.createElement("div", {
+  }, "\u25CE")), /* @__PURE__ */ We.createElement("strong", null, metrics.total_posts.toLocaleString()), /* @__PURE__ */ We.createElement("div", {
     className: "metric-foot"
   }, "Across ", /* @__PURE__ */ We.createElement("b", null, metrics.active_channels), " active sources")), /* @__PURE__ */ We.createElement("article", {
     className: "metric-card"
@@ -6883,23 +6831,15 @@ function App() {
     className: "metric-head"
   }, /* @__PURE__ */ We.createElement("span", null, "ACTIVE ALERTS"), /* @__PURE__ */ We.createElement("span", {
     className: "metric-icon alert"
-  }, "\u25B3")), /* @__PURE__ */ We.createElement("strong", null, "03"), /* @__PURE__ */ We.createElement("small", null, /* @__PURE__ */ We.createElement("i", null, "2 new"), " in the last 24 hours"), /* @__PURE__ */ We.createElement("div", {
+  }, "\u25B3")), /* @__PURE__ */ We.createElement("strong", null, spikes.length), /* @__PURE__ */ We.createElement("div", {
     className: "metric-foot alert-copy"
-  }, "Requires review today")), /* @__PURE__ */ We.createElement("article", {
+  }, "Recorded spike events")), /* @__PURE__ */ We.createElement("article", {
     className: "metric-card cream"
   }, /* @__PURE__ */ We.createElement("div", {
     className: "metric-head"
-  }, /* @__PURE__ */ We.createElement("span", null, "MODEL CONFIDENCE"), /* @__PURE__ */ We.createElement("span", {
+  }, /* @__PURE__ */ We.createElement("span", null, "TODAY'S HARMFUL"), /* @__PURE__ */ We.createElement("span", {
     className: "metric-icon"
-  }, "\u2726")), /* @__PURE__ */ We.createElement("strong", null, "90.2", /* @__PURE__ */ We.createElement("sup", null, "%")), /* @__PURE__ */ We.createElement("small", null, /* @__PURE__ */ We.createElement("i", {
-    className: "good"
-  }, "Stable"), " \xB7 XLM-RoBERTa"), /* @__PURE__ */ We.createElement("div", {
-    className: "confidence-line"
-  }, /* @__PURE__ */ We.createElement("span", {
-    style: {
-      width: "90%"
-    }
-  })))), /* @__PURE__ */ We.createElement("section", {
+  }, "\u2726")), /* @__PURE__ */ We.createElement("strong", null, metrics.today_harmful), /* @__PURE__ */ We.createElement("small", null, "Live database count"))), /* @__PURE__ */ We.createElement("section", {
     className: "section-grid"
   }, /* @__PURE__ */ We.createElement("article", {
     className: "panel trend-panel"
@@ -6907,51 +6847,45 @@ function App() {
     className: "panel-head"
   }, /* @__PURE__ */ We.createElement("div", null, /* @__PURE__ */ We.createElement("span", {
     className: "eyebrow"
-  }, "ACTIVITY"), /* @__PURE__ */ We.createElement("h2", null, "Harmful narratives over time")), /* @__PURE__ */ We.createElement("select", null, /* @__PURE__ */ We.createElement("option", null, "Last 30 days"), /* @__PURE__ */ We.createElement("option", null, "Last 7 days"))), /* @__PURE__ */ We.createElement("div", {
+  }, "ACTIVITY"), /* @__PURE__ */ We.createElement("h2", null, "Harmful narratives over time")), /* @__PURE__ */ We.createElement("select", {
+    value: range,
+    onChange: (event) => setRange(Number(event.target.value))
+  }, /* @__PURE__ */ We.createElement("option", {
+    value: "30"
+  }, "Last 30 days"), /* @__PURE__ */ We.createElement("option", {
+    value: "7"
+  }, "Last 7 days"))), /* @__PURE__ */ We.createElement("div", {
     className: "chart-area"
   }, /* @__PURE__ */ We.createElement("div", {
-    className: "y-labels"
-  }, /* @__PURE__ */ We.createElement("span", null, "80"), /* @__PURE__ */ We.createElement("span", null, "60"), /* @__PURE__ */ We.createElement("span", null, "40"), /* @__PURE__ */ We.createElement("span", null, "20"), /* @__PURE__ */ We.createElement("span", null, "0")), /* @__PURE__ */ We.createElement("div", {
     className: "chart"
   }, /* @__PURE__ */ We.createElement("div", {
     className: "grid-lines"
-  }), /* @__PURE__ */ We.createElement("svg", {
+  }), trendPath ? /* @__PURE__ */ We.createElement("svg", {
     viewBox: "0 0 600 160",
     preserveAspectRatio: "none"
-  }, /* @__PURE__ */ We.createElement("path", {
-    d: "M0 128 C40 120 55 116 90 118 S135 92 170 105 S210 76 250 88 S295 68 330 74 S375 38 410 54 S460 28 500 44 S550 10 600 20",
+  }, /* @__PURE__ */ We.createElement("polyline", {
+    points: trendPath,
     fill: "none",
     stroke: "#b43b2d",
     strokeWidth: "3"
-  }), /* @__PURE__ */ We.createElement("path", {
-    d: "M0 145 C50 138 72 140 110 128 S160 132 200 120 S250 126 290 105 S350 112 390 98 S440 108 480 86 S530 96 600 72",
-    fill: "none",
-    stroke: "#c18b2f",
-    strokeWidth: "2"
-  }), /* @__PURE__ */ We.createElement("path", {
-    d: "M0 151 C55 148 90 145 130 140 S190 144 230 132 S280 139 325 121 S370 130 420 110 S470 118 520 99 S560 110 600 90",
-    fill: "none",
-    stroke: "#637f72",
-    strokeWidth: "2"
-  })), /* @__PURE__ */ We.createElement("div", {
+  })) : /* @__PURE__ */ We.createElement("p", {
+    className: "empty-state"
+  }, "No harmful trend data yet."), /* @__PURE__ */ We.createElement("div", {
     className: "x-labels"
-  }, /* @__PURE__ */ We.createElement("span", null, "12 AUG"), /* @__PURE__ */ We.createElement("span", null, "19 AUG"), /* @__PURE__ */ We.createElement("span", null, "26 AUG"), /* @__PURE__ */ We.createElement("span", null, "02 SEP"), /* @__PURE__ */ We.createElement("span", null, "10 SEP")))), /* @__PURE__ */ We.createElement("div", {
+  }, /* @__PURE__ */ We.createElement("span", null, range, " days ago"), /* @__PURE__ */ We.createElement("span", null, "Today")))), /* @__PURE__ */ We.createElement("div", {
     className: "legend"
   }, /* @__PURE__ */ We.createElement("span", null, /* @__PURE__ */ We.createElement("i", {
     className: "dot red"
-  }), "GBV"), /* @__PURE__ */ We.createElement("span", null, /* @__PURE__ */ We.createElement("i", {
-    className: "dot gold"
-  }), "FGM"), /* @__PURE__ */ We.createElement("span", null, /* @__PURE__ */ We.createElement("i", {
-    className: "dot moss"
-  }), "SRH"))), /* @__PURE__ */ We.createElement("article", {
+  }), "Harmful posts"))), /* @__PURE__ */ We.createElement("article", {
     className: "panel breakdown"
   }, /* @__PURE__ */ We.createElement("div", {
     className: "panel-head"
   }, /* @__PURE__ */ We.createElement("div", null, /* @__PURE__ */ We.createElement("span", {
     className: "eyebrow"
-  }, "CLASSIFICATION"), /* @__PURE__ */ We.createElement("h2", null, "What\u2019s being flagged")), /* @__PURE__ */ We.createElement("button", {
-    className: "more"
-  }, "\u2022\u2022\u2022")), /* @__PURE__ */ We.createElement("div", {
+  }, "CLASSIFICATION"), /* @__PURE__ */ We.createElement("h2", null, "What's being flagged")), /* @__PURE__ */ We.createElement("button", {
+    className: "more",
+    onClick: loadData
+  }, "\u21BB")), /* @__PURE__ */ We.createElement("div", {
     className: "donut-row"
   }, /* @__PURE__ */ We.createElement(Donut, {
     values: categoryCounts
@@ -6985,12 +6919,15 @@ function App() {
     onClick: () => setFilter(item),
     key: item
   }, item)), /* @__PURE__ */ We.createElement("button", {
-    className: "view-all"
+    className: "view-all",
+    onClick: () => document.getElementById("flagged").scrollIntoView({
+      behavior: "smooth"
+    })
   }, "View all \u2197"))), /* @__PURE__ */ We.createElement("div", {
     className: "post-table"
   }, /* @__PURE__ */ We.createElement("div", {
     className: "table-header"
-  }, /* @__PURE__ */ We.createElement("span", null, "POST"), /* @__PURE__ */ We.createElement("span", null, "CATEGORY"), /* @__PURE__ */ We.createElement("span", null, "CONFIDENCE"), /* @__PURE__ */ We.createElement("span", null, "WHEN")), filteredPosts.map((post) => /* @__PURE__ */ We.createElement("div", {
+  }, /* @__PURE__ */ We.createElement("span", null, "POST"), /* @__PURE__ */ We.createElement("span", null, "CATEGORY"), /* @__PURE__ */ We.createElement("span", null, "CONFIDENCE"), /* @__PURE__ */ We.createElement("span", null, "WHEN")), filteredPosts.length ? filteredPosts.map((post) => /* @__PURE__ */ We.createElement("div", {
     className: "post-row",
     key: post.id
   }, /* @__PURE__ */ We.createElement("div", {
@@ -7000,19 +6937,42 @@ function App() {
   }, post.platform === "Telegram" ? "\u2708" : "f"), /* @__PURE__ */ We.createElement("div", null, /* @__PURE__ */ We.createElement("b", null, post.source), /* @__PURE__ */ We.createElement("p", null, post.text))), /* @__PURE__ */ We.createElement("span", {
     className: "category-pill",
     style: {
-      color: categories[post.category].color,
-      background: `${categories[post.category].color}16`
+      color: categories[post.category]?.color,
+      background: `${categories[post.category]?.color || "#999"}16`
     }
-  }, categories[post.category].label), /* @__PURE__ */ We.createElement("div", {
+  }, categories[post.category]?.label || post.category), /* @__PURE__ */ We.createElement("div", {
     className: "confidence"
   }, /* @__PURE__ */ We.createElement("div", null, /* @__PURE__ */ We.createElement("span", {
     style: {
-      width: `${post.confidence * 100}%`,
-      background: categories[post.category].color
+      width: `${(post.confidence || 0) * 100}%`,
+      background: categories[post.category]?.color
     }
-  })), /* @__PURE__ */ We.createElement("b", null, Math.round(post.confidence * 100), "%")), /* @__PURE__ */ We.createElement("span", {
+  })), /* @__PURE__ */ We.createElement("b", null, Math.round((post.confidence || 0) * 100), "%")), /* @__PURE__ */ We.createElement("span", {
     className: "post-time"
-  }, post.time))))), /* @__PURE__ */ We.createElement("section", {
+  }, post.time))) : /* @__PURE__ */ We.createElement("p", {
+    className: "empty-state"
+  }, "No flagged posts match this filter."))), /* @__PURE__ */ We.createElement("section", {
+    className: "panel",
+    id: "sources"
+  }, /* @__PURE__ */ We.createElement("div", {
+    className: "panel-head"
+  }, /* @__PURE__ */ We.createElement("div", null, /* @__PURE__ */ We.createElement("span", {
+    className: "eyebrow"
+  }, "MONITORED SOURCES"), /* @__PURE__ */ We.createElement("h2", null, "Top harmful sources")), /* @__PURE__ */ We.createElement("button", {
+    className: "more",
+    onClick: loadData
+  }, "\u21BB")), /* @__PURE__ */ We.createElement("div", {
+    className: "post-table"
+  }, channels.length ? channels.map((channel) => /* @__PURE__ */ We.createElement("div", {
+    className: "post-row",
+    key: `${channel.platform}-${channel.source_name}`
+  }, /* @__PURE__ */ We.createElement("div", {
+    className: "post-info"
+  }, /* @__PURE__ */ We.createElement("span", {
+    className: `platform ${channel.platform}`
+  }, channel.platform === "telegram" ? "\u2708" : "f"), /* @__PURE__ */ We.createElement("div", null, /* @__PURE__ */ We.createElement("b", null, channel.source_name), /* @__PURE__ */ We.createElement("p", null, channel.platform))), /* @__PURE__ */ We.createElement("strong", null, channel.harmful_count, " harmful posts"))) : /* @__PURE__ */ We.createElement("p", {
+    className: "empty-state"
+  }, "No monitored source data yet."))), /* @__PURE__ */ We.createElement("section", {
     className: "bottom-grid"
   }, /* @__PURE__ */ We.createElement("article", {
     className: "panel demo"
@@ -7030,7 +6990,8 @@ function App() {
     className: "demo-footer"
   }, /* @__PURE__ */ We.createElement("span", null, "Private \xB7 not saved to your database"), /* @__PURE__ */ We.createElement("button", {
     className: "classify-button",
-    onClick: classify
+    onClick: classify,
+    disabled: Boolean(busy)
   }, "Classify post \u2197")), demoResult && /* @__PURE__ */ We.createElement("div", {
     className: "demo-result"
   }, /* @__PURE__ */ We.createElement("span", null, "Predicted category"), /* @__PURE__ */ We.createElement("b", null, categories[demoResult.label]?.label || demoResult.label, " \xB7 ", Math.round(demoResult.confidence * 100), "% confidence"))), /* @__PURE__ */ We.createElement("article", {
@@ -7042,18 +7003,17 @@ function App() {
     className: "eyebrow"
   }, "SIGNAL"), /* @__PURE__ */ We.createElement("h2", null, "Spike alerts")), /* @__PURE__ */ We.createElement("span", {
     className: "alert-count"
-  }, String(spikes.length).padStart(2, "0"))), spikes.length ? spikes.map((spike) => /* @__PURE__ */ We.createElement("div", {
+  }, spikes.length)), spikes.length ? spikes.slice(0, 3).map((spike) => /* @__PURE__ */ We.createElement("div", {
     className: "alert-item",
     key: spike.id
   }, /* @__PURE__ */ We.createElement("span", {
     className: "alert-mark"
-  }, "\u25B3"), /* @__PURE__ */ We.createElement("div", null, /* @__PURE__ */ We.createElement("b", null, "Harmful volume spike"), /* @__PURE__ */ We.createElement("p", null, spike.channel, " \xB7 ", spike.platform), /* @__PURE__ */ We.createElement("small", null, spike.harmful_posts, " posts \xB7 ", spike.multiplier, "\xD7 baseline")), /* @__PURE__ */ We.createElement("span", {
-    className: "alert-time"
-  }, "recent"))) : /* @__PURE__ */ We.createElement("p", {
+  }, "\u25B3"), /* @__PURE__ */ We.createElement("div", null, /* @__PURE__ */ We.createElement("b", null, "Harmful volume spike"), /* @__PURE__ */ We.createElement("p", null, spike.channel, " \xB7 ", spike.platform), /* @__PURE__ */ We.createElement("small", null, spike.harmful_posts, " posts \xB7 ", spike.multiplier, "\xD7 baseline")))) : /* @__PURE__ */ We.createElement("p", {
     className: "empty-state"
   }, "No spike alerts recorded."), /* @__PURE__ */ We.createElement("button", {
-    className: "full-alerts"
-  }, "Open alert log \u2197"))), /* @__PURE__ */ We.createElement("footer", null, /* @__PURE__ */ We.createElement("span", null, "\xA9 SENAY \xB7 ECYDO"), /* @__PURE__ */ We.createElement("span", null, "Amharic harmful narrative monitor \xB7 Data refreshes every 5 minutes"))));
+    className: "full-alerts",
+    onClick: loadData
+  }, "Refresh alert log \u2197"))), /* @__PURE__ */ We.createElement("footer", null, /* @__PURE__ */ We.createElement("span", null, "\xA9 SENAY \xB7 ECYDO"), /* @__PURE__ */ We.createElement("span", null, status))));
 }
 O(document.getElementById("root")).render(/* @__PURE__ */ We.createElement(App, null));
 /*! Bundled license information:
