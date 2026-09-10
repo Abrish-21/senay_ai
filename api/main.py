@@ -72,8 +72,9 @@ def metrics() -> dict[str, Any]:
 def trends(
     days: int = Query(default=30, ge=1, le=365),
     hours: int | None = Query(default=None, ge=1, le=168),
+    all_time: bool = Query(default=False),
 ) -> list[dict[str, Any]]:
-    """Return harmful-category counts by hour for short windows or by day."""
+    """Return harmful-category counts by hour, day, or across all history."""
     if hours is not None:
         return query_rows(
             """
@@ -86,16 +87,20 @@ def trends(
             """,
             (f"-{hours} hours", "GBV_HARMFUL", "FGM_HARMFUL", "SRH_HARMFUL"),
         )
-    return query_rows(
-        """
+    query = """
         SELECT substr(timestamp, 1, 10) AS date, category, COUNT(*) AS count
         FROM posts
         WHERE is_harmful = 1
-          AND timestamp >= strftime('%Y-%m-%dT%H:%M:%f+00:00', 'now', ?)
           AND category IN (?, ?, ?)
-        GROUP BY date, category ORDER BY date
-        """,
-        (f"-{days} days", "GBV_HARMFUL", "FGM_HARMFUL", "SRH_HARMFUL"),
+    """
+    parameters: list[Any] = ["GBV_HARMFUL", "FGM_HARMFUL", "SRH_HARMFUL"]
+    if not all_time:
+        query += " AND timestamp >= strftime('%Y-%m-%dT%H:%M:%f+00:00', 'now', ?)"
+        parameters.append(f"-{days} days")
+    query += " GROUP BY date, category ORDER BY date"
+    return query_rows(
+        query,
+        tuple(parameters),
     )
 
 

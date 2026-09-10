@@ -6642,6 +6642,25 @@ var categories = {
   }
 };
 var API_BASE = window.SENAY_API_BASE || "http://127.0.0.1:8000";
+var trendColors = {
+  GBV_HARMFUL: "#b43b2d",
+  FGM_HARMFUL: "#c18b2f",
+  SRH_HARMFUL: "#637f72"
+};
+function smoothPath(values, max) {
+  if (!values.length) return "";
+  const points = values.map((value, index) => [
+    index / Math.max(values.length - 1, 1) * 600,
+    155 - value / Math.max(max, 1) * 135
+  ]);
+  if (points.length < 3) return points.map(([x3, y2]) => `${x3},${y2}`).join(" ");
+  return points.reduce((path, [x3, y2], index) => {
+    if (!index) return `M ${x3} ${y2}`;
+    const previous = points[index - 1];
+    const controlX = (previous[0] + x3) / 2;
+    return `${path} C ${controlX} ${previous[1]}, ${controlX} ${y2}, ${x3} ${y2}`;
+  }, "");
+}
 function Donut({ values }) {
   const total = Object.values(values).reduce((sum, value) => sum + value, 0);
   let offset = 0;
@@ -6694,7 +6713,7 @@ function App() {
   const [channels, setChannels] = Me([]);
   const [status, setStatus] = Me("Connecting to SENAY API\u2026");
   const [busy, setBusy] = Me("");
-  const rangeLabel = range === 24 ? "24 hours ago" : `${range} days ago`;
+  const rangeLabel = range === 0 ? "All time" : range === 24 ? "24 hours ago" : `${range} days ago`;
   const loadData = () => {
     setStatus("Refreshing live data\u2026");
     return Promise.all([
@@ -6702,7 +6721,7 @@ function App() {
       fetch(`${API_BASE}/api/posts?limit=50`),
       fetch(`${API_BASE}/api/categories`),
       fetch(`${API_BASE}/api/spikes?limit=20`),
-      fetch(range === 24 ? `${API_BASE}/api/trends?hours=24` : `${API_BASE}/api/trends?days=${range}`),
+      fetch(range === 0 ? `${API_BASE}/api/trends?all_time=true` : range === 24 ? `${API_BASE}/api/trends?hours=24` : `${API_BASE}/api/trends?days=${range}`),
       fetch(`${API_BASE}/api/channels?limit=10`)
     ]).then(async (responses) => {
       if (responses.some((response) => !response.ok)) throw new Error("API request failed");
@@ -6737,14 +6756,19 @@ function App() {
     filter,
     apiPosts
   ]);
-  const trendPath = Ue(() => {
-    const values = trends.map((row) => row.count);
-    if (!values.length) return "";
-    const max = Math.max(...values, 1);
-    return values.map((value, index) => `${index / Math.max(values.length - 1, 1) * 600},${155 - value / max * 135}`).join(" ");
+  const trendSeries = Ue(() => {
+    const dates = [
+      ...new Set(trends.map((row) => row.date))
+    ];
+    const max = Math.max(...trends.map((row) => row.count), 1);
+    return Object.keys(trendColors).map((category) => ({
+      category,
+      path: smoothPath(dates.map((date) => trends.find((row) => row.date === date && row.category === category)?.count || 0), max)
+    }));
   }, [
     trends
   ]);
+  const hasTrendData = trends.length > 0;
   const runAction = (name, endpoint) => {
     setBusy(name);
     fetch(`${API_BASE}${endpoint}`, {
@@ -6868,29 +6892,39 @@ function App() {
     value: "7"
   }, "Last 7 days"), /* @__PURE__ */ We.createElement("option", {
     value: "30"
-  }, "Last 30 days"))), /* @__PURE__ */ We.createElement("div", {
+  }, "Last 30 days"), /* @__PURE__ */ We.createElement("option", {
+    value: "0"
+  }, "All time"))), /* @__PURE__ */ We.createElement("div", {
     className: "chart-area"
   }, /* @__PURE__ */ We.createElement("div", {
     className: "chart"
   }, /* @__PURE__ */ We.createElement("div", {
     className: "grid-lines"
-  }), trendPath ? /* @__PURE__ */ We.createElement("svg", {
+  }), hasTrendData ? /* @__PURE__ */ We.createElement("svg", {
     viewBox: "0 0 600 160",
     preserveAspectRatio: "none"
-  }, /* @__PURE__ */ We.createElement("polyline", {
-    points: trendPath,
+  }, trendSeries.map((series) => /* @__PURE__ */ We.createElement("path", {
+    key: series.category,
+    d: series.path,
     fill: "none",
-    stroke: "#b43b2d",
-    strokeWidth: "3"
-  })) : /* @__PURE__ */ We.createElement("p", {
+    stroke: trendColors[series.category],
+    strokeWidth: "5",
+    strokeLinecap: "round",
+    strokeLinejoin: "round"
+  }))) : /* @__PURE__ */ We.createElement("p", {
     className: "empty-state"
-  }, "No harmful trend data yet."), /* @__PURE__ */ We.createElement("div", {
+  }, "No harmful posts in this window."), /* @__PURE__ */ We.createElement("div", {
     className: "x-labels"
   }, /* @__PURE__ */ We.createElement("span", null, rangeLabel), /* @__PURE__ */ We.createElement("span", null, "Today")))), /* @__PURE__ */ We.createElement("div", {
     className: "legend"
-  }, /* @__PURE__ */ We.createElement("span", null, /* @__PURE__ */ We.createElement("i", {
-    className: "dot red"
-  }), "Harmful posts"))), /* @__PURE__ */ We.createElement("article", {
+  }, Object.entries(trendColors).map(([category, color]) => /* @__PURE__ */ We.createElement("span", {
+    key: category
+  }, /* @__PURE__ */ We.createElement("i", {
+    className: "dot",
+    style: {
+      background: color
+    }
+  }), categories[category].label)))), /* @__PURE__ */ We.createElement("article", {
     className: "panel breakdown"
   }, /* @__PURE__ */ We.createElement("div", {
     className: "panel-head"
