@@ -33,6 +33,7 @@ function App() {
   const [channels, setChannels] = useState([]);
   const [status, setStatus] = useState("Connecting to SENAY API…");
   const [busy, setBusy] = useState("");
+  const rangeLabel = range === 24 ? "24 hours ago" : `${range} days ago`;
 
   const loadData = () => {
     setStatus("Refreshing live data…");
@@ -41,7 +42,7 @@ function App() {
       fetch(`${API_BASE}/api/posts?limit=50`),
       fetch(`${API_BASE}/api/categories`),
       fetch(`${API_BASE}/api/spikes?limit=20`),
-      fetch(`${API_BASE}/api/trends?days=${range}`),
+      fetch(range === 24 ? `${API_BASE}/api/trends?hours=24` : `${API_BASE}/api/trends?days=${range}`),
       fetch(`${API_BASE}/api/channels?limit=10`),
     ]).then(async (responses) => {
       if (responses.some((response) => !response.ok)) throw new Error("API request failed");
@@ -101,7 +102,7 @@ function App() {
         <article className="metric-card cream"><div className="metric-head"><span>TODAY'S HARMFUL</span><span className="metric-icon">✦</span></div><strong>{metrics.today_harmful}</strong><small>Live database count</small></article>
       </section>
       <section className="section-grid">
-        <article className="panel trend-panel"><div className="panel-head"><div><span className="eyebrow">ACTIVITY</span><h2>Harmful narratives over time</h2></div><select value={range} onChange={(event) => setRange(Number(event.target.value))}><option value="30">Last 30 days</option><option value="7">Last 7 days</option></select></div><div className="chart-area"><div className="chart"><div className="grid-lines" />{trendPath ? <svg viewBox="0 0 600 160" preserveAspectRatio="none"><polyline points={trendPath} fill="none" stroke="#b43b2d" strokeWidth="3" /></svg> : <p className="empty-state">No harmful trend data yet.</p>}<div className="x-labels"><span>{range} days ago</span><span>Today</span></div></div></div><div className="legend"><span><i className="dot red" />Harmful posts</span></div></article>
+        <article className="panel trend-panel"><div className="panel-head"><div><span className="eyebrow">ACTIVITY</span><h2>Harmful narratives over time</h2></div><select value={range} onChange={(event) => setRange(Number(event.target.value))}><option value="24">Last 24 hours</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select></div><div className="chart-area"><div className="chart"><div className="grid-lines" />{trendPath ? <svg viewBox="0 0 600 160" preserveAspectRatio="none"><polyline points={trendPath} fill="none" stroke="#b43b2d" strokeWidth="3" /></svg> : <p className="empty-state">No harmful trend data yet.</p>}<div className="x-labels"><span>{rangeLabel}</span><span>Today</span></div></div></div><div className="legend"><span><i className="dot red" />Harmful posts</span></div></article>
         <article className="panel breakdown"><div className="panel-head"><div><span className="eyebrow">CLASSIFICATION</span><h2>What's being flagged</h2></div><button className="more" onClick={loadData}>↻</button></div><div className="donut-row"><Donut values={categoryCounts} /><div className="category-list">{Object.entries(categoryCounts).map(([key, value]) => <div className="cat-row" key={key}><span><i style={{ background: categories[key].color }} />{categories[key].label}</span><b>{value}</b></div>)}</div></div><div className="breakdown-note">Live totals from the SENAY database.</div></article>
       </section>
       <section className="panel flagged" id="flagged"><div className="panel-head"><div><span className="eyebrow">NEEDS YOUR ATTENTION</span><h2>Recently flagged posts</h2></div><div className="filters">{["All", "GBV", "FGM", "SRH"].map((item) => <button className={filter === item ? "selected" : ""} onClick={() => setFilter(item)} key={item}>{item}</button>)}<button className="view-all" onClick={() => document.getElementById("flagged").scrollIntoView({ behavior: "smooth" })}>View all ↗</button></div></div><div className="post-table"><div className="table-header"><span>POST</span><span>CATEGORY</span><span>CONFIDENCE</span><span>WHEN</span></div>{filteredPosts.length ? filteredPosts.map((post) => <div className="post-row" key={post.id}><div className="post-info"><span className={`platform ${post.platform.toLowerCase()}`}>{post.platform === "Telegram" ? "✈" : "f"}</span><div><b>{post.source}</b><p>{post.text}</p></div></div><span className="category-pill" style={{ color: categories[post.category]?.color, background: `${categories[post.category]?.color || "#999"}16` }}>{categories[post.category]?.label || post.category}</span><div className="confidence"><div><span style={{ width: `${(post.confidence || 0) * 100}%`, background: categories[post.category]?.color }} /></div><b>{Math.round((post.confidence || 0) * 100)}%</b></div><span className="post-time">{post.time}</span></div>) : <p className="empty-state">No flagged posts match this filter.</p>}</div></section>

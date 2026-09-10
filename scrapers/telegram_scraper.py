@@ -152,7 +152,9 @@ async def run_telegram_scraper() -> None:
     new_posts = 0
     errors = 0
 
-    async with TelegramClient(SESSION_PATH, TG_API_ID, TG_API_HASH) as client:
+    client = TelegramClient(SESSION_PATH, TG_API_ID, TG_API_HASH)
+    await client.connect()
+    try:
         if not await client.is_user_authorized():
             raise RuntimeError(
                 "Telegram session is not authenticated. Run this scraper interactively "
@@ -164,6 +166,8 @@ async def run_telegram_scraper() -> None:
             except Exception:
                 errors += 1
                 LOGGER.exception("Telegram channel %s failed.", channel["identifier"])
+    finally:
+        await client.disconnect()
 
     print(
         f"✓ Telegram scrape complete: {len(channels)} channels, "

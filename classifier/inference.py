@@ -50,7 +50,7 @@ def _now_iso() -> str:
 
 def _result_dict(result: Any) -> dict[str, Any]:
     """Normalize one pipeline result from either supported top-k shape."""
-    if isinstance(result, list):
+    while isinstance(result, list):
         if not result:
             raise ValueError("Classifier returned no result.")
         result = result[0]

@@ -69,8 +69,23 @@ def metrics() -> dict[str, Any]:
 
 
 @app.get("/api/trends")
-def trends(days: int = Query(default=30, ge=1, le=365)) -> list[dict[str, Any]]:
-    """Return daily harmful-category counts for the requested period."""
+def trends(
+    days: int = Query(default=30, ge=1, le=365),
+    hours: int | None = Query(default=None, ge=1, le=168),
+) -> list[dict[str, Any]]:
+    """Return harmful-category counts by hour for short windows or by day."""
+    if hours is not None:
+        return query_rows(
+            """
+            SELECT substr(timestamp, 1, 13) AS date, category, COUNT(*) AS count
+            FROM posts
+            WHERE is_harmful = 1
+              AND timestamp >= strftime('%Y-%m-%dT%H:%M:%f+00:00', 'now', ?)
+              AND category IN (?, ?, ?)
+            GROUP BY date, category ORDER BY date
+            """,
+            (f"-{hours} hours", "GBV_HARMFUL", "FGM_HARMFUL", "SRH_HARMFUL"),
+        )
     return query_rows(
         """
         SELECT substr(timestamp, 1, 10) AS date, category, COUNT(*) AS count

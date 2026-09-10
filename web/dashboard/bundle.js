@@ -6694,6 +6694,7 @@ function App() {
   const [channels, setChannels] = Me([]);
   const [status, setStatus] = Me("Connecting to SENAY API\u2026");
   const [busy, setBusy] = Me("");
+  const rangeLabel = range === 24 ? "24 hours ago" : `${range} days ago`;
   const loadData = () => {
     setStatus("Refreshing live data\u2026");
     return Promise.all([
@@ -6701,7 +6702,7 @@ function App() {
       fetch(`${API_BASE}/api/posts?limit=50`),
       fetch(`${API_BASE}/api/categories`),
       fetch(`${API_BASE}/api/spikes?limit=20`),
-      fetch(`${API_BASE}/api/trends?days=${range}`),
+      fetch(range === 24 ? `${API_BASE}/api/trends?hours=24` : `${API_BASE}/api/trends?days=${range}`),
       fetch(`${API_BASE}/api/channels?limit=10`)
     ]).then(async (responses) => {
       if (responses.some((response) => !response.ok)) throw new Error("API request failed");
@@ -6862,10 +6863,12 @@ function App() {
     value: range,
     onChange: (event) => setRange(Number(event.target.value))
   }, /* @__PURE__ */ We.createElement("option", {
-    value: "30"
-  }, "Last 30 days"), /* @__PURE__ */ We.createElement("option", {
+    value: "24"
+  }, "Last 24 hours"), /* @__PURE__ */ We.createElement("option", {
     value: "7"
-  }, "Last 7 days"))), /* @__PURE__ */ We.createElement("div", {
+  }, "Last 7 days"), /* @__PURE__ */ We.createElement("option", {
+    value: "30"
+  }, "Last 30 days"))), /* @__PURE__ */ We.createElement("div", {
     className: "chart-area"
   }, /* @__PURE__ */ We.createElement("div", {
     className: "chart"
@@ -6883,7 +6886,7 @@ function App() {
     className: "empty-state"
   }, "No harmful trend data yet."), /* @__PURE__ */ We.createElement("div", {
     className: "x-labels"
-  }, /* @__PURE__ */ We.createElement("span", null, range, " days ago"), /* @__PURE__ */ We.createElement("span", null, "Today")))), /* @__PURE__ */ We.createElement("div", {
+  }, /* @__PURE__ */ We.createElement("span", null, rangeLabel), /* @__PURE__ */ We.createElement("span", null, "Today")))), /* @__PURE__ */ We.createElement("div", {
     className: "legend"
   }, /* @__PURE__ */ We.createElement("span", null, /* @__PURE__ */ We.createElement("i", {
     className: "dot red"
