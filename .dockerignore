@@ -1,0 +1,13 @@
+.env
+.env.*
+.git
+.venv
+__pycache__
+*.py[cod]
+*.db
+*.sqlite
+*.sqlite3
+*.session
+Fellowship Acceptance Email.pdf
+logs/*
+!logs/.gitkeep

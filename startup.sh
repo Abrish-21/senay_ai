@@ -3,7 +3,7 @@ set -euo pipefail
 
 python scheduler/cron.py &
 scheduler_pid=$!
-uvicorn api.main:app --host 0.0.0.0 --port 8000 &
+uvicorn api.main:app --host 0.0.0.0 --port "${PORT:-8000}" &
 api_pid=$!
 
 cleanup() {
