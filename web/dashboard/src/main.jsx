@@ -8,6 +8,32 @@ const categories = {
 };
 const API_BASE = window.SENAY_API_BASE || "http://127.0.0.1:8000";
 const trendColors = { GBV_HARMFUL: "#b43b2d", FGM_HARMFUL: "#c18b2f", SRH_HARMFUL: "#637f72" };
+let apiToken = "";
+let apiTokenPrompt = null;
+
+function getApiToken() {
+  if (apiToken) return Promise.resolve(apiToken);
+  if (!apiTokenPrompt) {
+    apiTokenPrompt = Promise.resolve()
+      .then(() => window.prompt("Enter the SENAY dashboard access token"))
+      .then((value) => {
+        apiToken = value?.trim() || "";
+        return apiToken;
+      })
+      .finally(() => { apiTokenPrompt = null; });
+  }
+  return apiTokenPrompt;
+}
+
+async function apiFetch(url, options = {}) {
+  const token = await getApiToken();
+  if (!token) throw new Error("An API access token is required.");
+  const headers = new Headers(options.headers || {});
+  headers.set("Authorization", `Bearer ${token}`);
+  const response = await fetch(url, { ...options, headers });
+  if (response.status === 401) apiToken = "";
+  return response;
+}
 
 function smoothPath(values, max) {
   if (!values.length) return "";
@@ -54,12 +80,12 @@ function App() {
   const loadData = () => {
     setStatus("Refreshing live data…");
     return Promise.all([
-      fetch(`${API_BASE}/api/metrics`),
-      fetch(`${API_BASE}/api/posts?limit=50`),
-      fetch(`${API_BASE}/api/categories`),
-      fetch(`${API_BASE}/api/spikes?limit=20`),
-      fetch(range === 0 ? `${API_BASE}/api/trends?all_time=true` : range === 24 ? `${API_BASE}/api/trends?hours=24` : `${API_BASE}/api/trends?days=${range}`),
-      fetch(`${API_BASE}/api/channels?limit=10`),
+      apiFetch(`${API_BASE}/api/metrics`),
+      apiFetch(`${API_BASE}/api/posts?limit=50`),
+      apiFetch(`${API_BASE}/api/categories`),
+      apiFetch(`${API_BASE}/api/spikes?limit=20`),
+      apiFetch(range === 0 ? `${API_BASE}/api/trends?all_time=true` : range === 24 ? `${API_BASE}/api/trends?hours=24` : `${API_BASE}/api/trends?days=${range}`),
+      apiFetch(`${API_BASE}/api/channels?limit=10`),
     ]).then(async (responses) => {
       if (responses.some((response) => !response.ok)) throw new Error("API request failed");
       const [liveMetrics, livePosts, liveCategories, liveSpikes, liveTrends, liveChannels] = await Promise.all(responses.map((response) => response.json()));
@@ -70,7 +96,7 @@ function App() {
       setTrends(liveTrends);
       setChannels(liveChannels);
       setStatus(`Live · updated ${new Date().toLocaleTimeString()}`);
-    }).catch(() => setStatus("API unavailable · start FastAPI on port 8000"));
+    }).catch(() => setStatus("API unavailable · verify the API URL and access token"));
   };
 
   useEffect(() => { loadData(); }, [range]);
@@ -88,7 +114,7 @@ function App() {
 
   const runAction = (name, endpoint) => {
     setBusy(name);
-    fetch(`${API_BASE}${endpoint}`, { method: "POST" })
+    apiFetch(`${API_BASE}${endpoint}`, { method: "POST" })
       .then(async (response) => { if (!response.ok) { const detail = await response.json().catch(() => ({})); throw new Error(detail.detail || "Action failed"); } })
       .then(() => setStatus(`${name} started · refresh shortly`))
       .catch((error) => setStatus(`${name} could not start: ${error.message}`))
@@ -98,7 +124,7 @@ function App() {
   const classify = () => {
     if (!demoText.trim()) return;
     setBusy("Classifying");
-    fetch(`${API_BASE}/api/classify`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: demoText }) })
+    apiFetch(`${API_BASE}/api/classify`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: demoText }) })
       .then((response) => response.ok ? response.json() : Promise.reject(new Error("Classification unavailable")))
       .then(setDemoResult)
       .catch(() => setStatus("Live classifier unavailable · verify model files and dependencies"))

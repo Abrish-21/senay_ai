@@ -46,6 +46,15 @@ if TG_API_ID <= 0:
 TG_API_HASH: Final[str] = _required("TG_API_HASH")
 TG_BOT_TOKEN: Final[str] = _required("TG_BOT_TOKEN")
 TG_ALERT_CHAT_ID: Final[str] = _required("TG_ALERT_CHAT_ID")
+SENAY_API_TOKEN: Final[str] = os.getenv("SENAY_API_TOKEN", "").strip()
+API_ALLOWED_ORIGINS: Final[tuple[str, ...]] = tuple(
+    origin.strip()
+    for origin in os.getenv(
+        "API_ALLOWED_ORIGINS",
+        "http://localhost:4184,http://127.0.0.1:4184",
+    ).split(",")
+    if origin.strip()
+)
 FB_ACCESS_TOKEN: Final[str] = os.getenv("FB_ACCESS_TOKEN", "").strip()
 SMTP_HOST: Final[str] = os.getenv("SMTP_HOST", "").strip()
 SMTP_PORT: Final[int] = _integer("SMTP_PORT", 587)
@@ -59,6 +68,7 @@ DIGEST_EMAIL_RECIPIENTS: Final[tuple[str, ...]] = tuple(
 
 MODEL_PATH: Final[Path] = Path(os.getenv("MODEL_PATH", "./model"))
 DB_PATH: Final[Path] = Path(os.getenv("DB_PATH", "./senay.db"))
+TG_SESSION_PATH: Final[str] = os.getenv("TG_SESSION_PATH", "./tg_session.session").strip()
 SPIKE_THRESHOLD_MULTIPLIER: Final[float] = _float(
     "SPIKE_THRESHOLD_MULTIPLIER", 2.0
 )
@@ -78,12 +88,15 @@ if __name__ == "__main__":
         "TG_BOT_TOKEN",
         "FB_ACCESS_TOKEN",
         "SMTP_PASSWORD",
+        "SENAY_API_TOKEN",
     }
     for name in (
         "TG_API_ID",
         "TG_API_HASH",
         "TG_BOT_TOKEN",
         "TG_ALERT_CHAT_ID",
+        "SENAY_API_TOKEN",
+        "API_ALLOWED_ORIGINS",
         "FB_ACCESS_TOKEN",
         "SMTP_HOST",
         "SMTP_PORT",

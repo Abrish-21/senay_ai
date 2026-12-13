@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import asyncio
+import os
+import secrets
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Query
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from config import API_ALLOWED_ORIGINS, SENAY_API_TOKEN
 from db import dashboard_metrics, get_connection, harmful_posts_since, init_db, insert_feedback, query_rows
 
 app = FastAPI(
@@ -19,11 +23,28 @@ app = FastAPI(
 )
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=list(API_ALLOWED_ORIGINS),
     allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Authorization", "Content-Type"],
 )
+bearer_scheme = HTTPBearer(auto_error=False)
+
+
+def require_api_token(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+) -> None:
+    """Require a configured bearer token before serving protected API routes."""
+    if not SENAY_API_TOKEN:
+        raise HTTPException(status_code=503, detail="API access is not configured.")
+    if credentials is None or not secrets.compare_digest(
+        credentials.credentials, SENAY_API_TOKEN
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="A valid bearer token is required.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
 
 class ClassificationRequest(BaseModel):
@@ -59,7 +80,7 @@ def health() -> dict[str, str]:
     return {"status": "ok", "service": "senay-api"}
 
 
-@app.get("/api/metrics")
+@app.get("/api/metrics", dependencies=[Depends(require_api_token)])
 def metrics() -> dict[str, Any]:
     """Return all-time and recent dashboard metric values."""
     values = dashboard_metrics()
@@ -68,7 +89,7 @@ def metrics() -> dict[str, Any]:
     return values
 
 
-@app.get("/api/trends")
+@app.get("/api/trends", dependencies=[Depends(require_api_token)])
 def trends(
     days: int = Query(default=30, ge=1, le=365),
     hours: int | None = Query(default=None, ge=1, le=168),
@@ -104,7 +125,7 @@ def trends(
     )
 
 
-@app.get("/api/categories")
+@app.get("/api/categories", dependencies=[Depends(require_api_token)])
 def categories() -> list[dict[str, Any]]:
     """Return all-time harmful category totals."""
     return query_rows(
@@ -117,7 +138,7 @@ def categories() -> list[dict[str, Any]]:
     )
 
 
-@app.get("/api/channels")
+@app.get("/api/channels", dependencies=[Depends(require_api_token)])
 def channels(limit: int = Query(default=10, ge=1, le=100)) -> list[dict[str, Any]]:
     """Return channels ranked by harmful-post volume."""
     return query_rows(
@@ -131,7 +152,7 @@ def channels(limit: int = Query(default=10, ge=1, le=100)) -> list[dict[str, Any
     )
 
 
-@app.get("/api/posts")
+@app.get("/api/posts", dependencies=[Depends(require_api_token)])
 def posts(
     category: str | None = None,
     platform: str | None = None,
@@ -157,7 +178,7 @@ def posts(
     )
 
 
-@app.get("/api/spikes")
+@app.get("/api/spikes", dependencies=[Depends(require_api_token)])
 def spikes(limit: int = Query(default=20, ge=1, le=100)) -> list[dict[str, Any]]:
     """Return recent recorded spike events."""
     return query_rows(
@@ -173,7 +194,7 @@ def spikes(limit: int = Query(default=20, ge=1, le=100)) -> list[dict[str, Any]]
     )
 
 
-@app.post("/api/classify")
+@app.post("/api/classify", dependencies=[Depends(require_api_token)])
 def classify(request: ClassificationRequest) -> dict[str, Any]:
     """Classify one Amharic text without storing it."""
     try:
@@ -186,7 +207,7 @@ def classify(request: ClassificationRequest) -> dict[str, Any]:
         raise HTTPException(status_code=422, detail=str(error)) from error
 
 
-@app.post("/api/feedback", status_code=201)
+@app.post("/api/feedback", status_code=201, dependencies=[Depends(require_api_token)])
 def feedback(request: FeedbackRequest) -> dict[str, str]:
     """Store staff feedback for a classified post."""
     valid_labels = {"GBV_HARMFUL", "FGM_HARMFUL", "SRH_HARMFUL", "SAFE"}
@@ -202,7 +223,7 @@ def feedback(request: FeedbackRequest) -> dict[str, str]:
     return {"status": "saved"}
 
 
-@app.post("/api/pipeline", status_code=202)
+@app.post("/api/pipeline", status_code=202, dependencies=[Depends(require_api_token)])
 def pipeline(background_tasks: BackgroundTasks) -> dict[str, str]:
     """Start the complete scraper/classifier/spike pipeline in the background."""
     try:
@@ -213,7 +234,7 @@ def pipeline(background_tasks: BackgroundTasks) -> dict[str, str]:
     return {"status": "started"}
 
 
-@app.post("/api/classify-unclassified", status_code=202)
+@app.post("/api/classify-unclassified", status_code=202, dependencies=[Depends(require_api_token)])
 def classify_unclassified(background_tasks: BackgroundTasks) -> dict[str, str]:
     """Start classification of all unclassified posts in the background."""
     try:
@@ -225,7 +246,7 @@ def classify_unclassified(background_tasks: BackgroundTasks) -> dict[str, str]:
     return {"status": "started"}
 
 
-@app.post("/api/digest", status_code=202)
+@app.post("/api/digest", status_code=202, dependencies=[Depends(require_api_token)])
 def digest(background_tasks: BackgroundTasks) -> dict[str, str]:
     """Start weekly digest generation and delivery in the background."""
     try:
@@ -239,4 +260,9 @@ def digest(background_tasks: BackgroundTasks) -> dict[str, str]:
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run("api.main:app", host="0.0.0.0", port=8000, reload=False)
+    uvicorn.run(
+        "api.main:app",
+        host="0.0.0.0",
+        port=int(os.getenv("PORT", "8000")),
+        reload=False,
+    )

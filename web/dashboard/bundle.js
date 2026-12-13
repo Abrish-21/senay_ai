@@ -6626,7 +6626,7 @@ var n = h2(u());
 var { createRoot: O, hydrateRoot: g } = n;
 var x2 = n.default ?? n;
 
-// src/main.jsx
+// web/dashboard/src/main.jsx
 var categories = {
   GBV_HARMFUL: {
     label: "GBV",
@@ -6647,6 +6647,32 @@ var trendColors = {
   FGM_HARMFUL: "#c18b2f",
   SRH_HARMFUL: "#637f72"
 };
+var apiToken = "";
+var apiTokenPrompt = null;
+function getApiToken() {
+  if (apiToken) return Promise.resolve(apiToken);
+  if (!apiTokenPrompt) {
+    apiTokenPrompt = Promise.resolve().then(() => window.prompt("Enter the SENAY dashboard access token")).then((value) => {
+      apiToken = value?.trim() || "";
+      return apiToken;
+    }).finally(() => {
+      apiTokenPrompt = null;
+    });
+  }
+  return apiTokenPrompt;
+}
+async function apiFetch(url, options = {}) {
+  const token = await getApiToken();
+  if (!token) throw new Error("An API access token is required.");
+  const headers = new Headers(options.headers || {});
+  headers.set("Authorization", `Bearer ${token}`);
+  const response = await fetch(url, {
+    ...options,
+    headers
+  });
+  if (response.status === 401) apiToken = "";
+  return response;
+}
 function smoothPath(values, max) {
   if (!values.length) return "";
   const points = values.map((value, index) => [
@@ -6717,12 +6743,12 @@ function App() {
   const loadData = () => {
     setStatus("Refreshing live data\u2026");
     return Promise.all([
-      fetch(`${API_BASE}/api/metrics`),
-      fetch(`${API_BASE}/api/posts?limit=50`),
-      fetch(`${API_BASE}/api/categories`),
-      fetch(`${API_BASE}/api/spikes?limit=20`),
-      fetch(range === 0 ? `${API_BASE}/api/trends?all_time=true` : range === 24 ? `${API_BASE}/api/trends?hours=24` : `${API_BASE}/api/trends?days=${range}`),
-      fetch(`${API_BASE}/api/channels?limit=10`)
+      apiFetch(`${API_BASE}/api/metrics`),
+      apiFetch(`${API_BASE}/api/posts?limit=50`),
+      apiFetch(`${API_BASE}/api/categories`),
+      apiFetch(`${API_BASE}/api/spikes?limit=20`),
+      apiFetch(range === 0 ? `${API_BASE}/api/trends?all_time=true` : range === 24 ? `${API_BASE}/api/trends?hours=24` : `${API_BASE}/api/trends?days=${range}`),
+      apiFetch(`${API_BASE}/api/channels?limit=10`)
     ]).then(async (responses) => {
       if (responses.some((response) => !response.ok)) throw new Error("API request failed");
       const [liveMetrics, livePosts, liveCategories, liveSpikes, liveTrends, liveChannels] = await Promise.all(responses.map((response) => response.json()));
@@ -6745,7 +6771,7 @@ function App() {
       setTrends(liveTrends);
       setChannels(liveChannels);
       setStatus(`Live \xB7 updated ${(/* @__PURE__ */ new Date()).toLocaleTimeString()}`);
-    }).catch(() => setStatus("API unavailable \xB7 start FastAPI on port 8000"));
+    }).catch(() => setStatus("API unavailable \xB7 verify the API URL and access token"));
   };
   De(() => {
     loadData();
@@ -6771,7 +6797,7 @@ function App() {
   const hasTrendData = trends.length > 0;
   const runAction = (name, endpoint) => {
     setBusy(name);
-    fetch(`${API_BASE}${endpoint}`, {
+    apiFetch(`${API_BASE}${endpoint}`, {
       method: "POST"
     }).then(async (response) => {
       if (!response.ok) {
@@ -6783,7 +6809,7 @@ function App() {
   const classify = () => {
     if (!demoText.trim()) return;
     setBusy("Classifying");
-    fetch(`${API_BASE}/api/classify`, {
+    apiFetch(`${API_BASE}/api/classify`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json"
