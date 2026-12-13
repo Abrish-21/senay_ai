@@ -10,7 +10,7 @@ from langdetect import detect
 from langdetect.lang_detect_exception import LangDetectException
 from telethon import TelegramClient
 
-from config import SCRAPE_LIMIT_PER_CHANNEL, TG_API_HASH, TG_API_ID
+from config import SCRAPE_LIMIT_PER_CHANNEL, TG_API_HASH, TG_API_ID, TG_SESSION_PATH
 from db import get_connection, init_db
 
 LOGGER = logging.getLogger(__name__)
@@ -19,7 +19,7 @@ SEED_CHANNELS: Final[list[dict[str, str]]] = [
     {"identifier": "bbcamharicofficial", "display_name": "BBC Amharic"},
     {"identifier": "EthiopianNewsA", "display_name": "Ethiopian News Agency"},
 ]
-SESSION_PATH: Final[str] = "./tg_session.session"
+SESSION_PATH: Final[str] = TG_SESSION_PATH
 
 
 def _configure_logging() -> None:

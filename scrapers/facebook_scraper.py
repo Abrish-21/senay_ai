@@ -6,8 +6,8 @@ import logging
 import time
 from datetime import datetime, timezone
 from typing import Any, Final
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-import requests
 from langdetect import detect
 from langdetect.lang_detect_exception import LangDetectException
 
@@ -128,9 +128,17 @@ def _store_post(page_name: str, post: dict[str, Any]) -> bool:
 
 def _request_posts(page_id: str, url: str | None = None) -> dict[str, Any]:
     """Request one Graph API page, retrying a rate-limit response once."""
+    import requests
+
     request_url = url or f"{GRAPH_API_URL}/{page_id}/posts"
+    if url:
+        parts = urlsplit(url)
+        safe_query = urlencode(
+            [(key, value) for key, value in parse_qsl(parts.query) if key != "access_token"]
+        )
+        request_url = urlunsplit((parts.scheme, parts.netloc, parts.path, safe_query, parts.fragment))
     params = (
-        {"fields": "id,message,created_time", "limit": 100, "access_token": FB_ACCESS_TOKEN}
+        {"fields": "id,message,created_time", "limit": 100}
         if url is None
         else None
     )
@@ -138,6 +146,7 @@ def _request_posts(page_id: str, url: str | None = None) -> dict[str, Any]:
         response = requests.get(
             request_url,
             params=params,
+            headers={"Authorization": f"Bearer {FB_ACCESS_TOKEN}"},
             timeout=REQUEST_TIMEOUT_SECONDS,
         )
         payload = response.json()

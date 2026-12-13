@@ -50,9 +50,18 @@ def _run_step(name: str, operation: Callable[[], None]) -> None:
 
 def run_pipeline_now() -> None:
     """Run all pipeline steps immediately, continuing after individual failures."""
-    from scrapers.facebook_scraper import run_facebook_scraper
-    from scrapers.telegram_scraper import run_telegram_scraper
-    from alerts.spike_detector import run_spike_check
+
+    def scrape_telegram() -> None:
+        """Load and run Telegram collection independently of other adapters."""
+        from scrapers.telegram_scraper import run_telegram_scraper
+
+        _run_async(run_telegram_scraper())
+
+    def scrape_facebook() -> None:
+        """Load and run Facebook collection as an isolated pipeline step."""
+        from scrapers.facebook_scraper import run_facebook_scraper
+
+        run_facebook_scraper()
 
     def classify() -> None:
         """Load and run the classifier lazily so scheduler startup needs no model."""
@@ -60,11 +69,17 @@ def run_pipeline_now() -> None:
 
         classify_unclassified_posts()
 
+    def check_spikes() -> None:
+        """Load and run spike detection independently of collection adapters."""
+        from alerts.spike_detector import run_spike_check
+
+        run_spike_check()
+
     steps: tuple[tuple[str, Callable[[], None]], ...] = (
-        ("Telegram scraper", lambda: _run_async(run_telegram_scraper())),
-        ("Facebook scraper", run_facebook_scraper),
+        ("Telegram scraper", scrape_telegram),
+        ("Facebook scraper", scrape_facebook),
         ("Classifier", classify),
-        ("Spike check", run_spike_check),
+        ("Spike check", check_spikes),
     )
     for name, operation in steps:
         _run_step(name, operation)

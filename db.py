@@ -77,14 +77,25 @@ def query_rows(query: str, parameters: tuple[Any, ...] = ()) -> list[dict[str, A
 
 
 def insert_feedback(post_id: int, correct_label: str, notes: str = "") -> None:
-    """Store dashboard feedback with a UTC timestamp."""
+    """Store reviewer feedback with the post's original predicted label."""
     with get_connection() as connection:
+        post = connection.execute(
+            "SELECT label FROM posts WHERE id = ?", (post_id,)
+        ).fetchone()
+        if post is None:
+            raise ValueError(f"Post {post_id} does not exist.")
         connection.execute(
             """
             INSERT INTO feedback (post_id, reported_label, correct_label, reported_at, notes)
-            VALUES (?, NULL, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?)
             """,
-            (post_id, correct_label, datetime.now(timezone.utc).isoformat(), notes),
+            (
+                post_id,
+                post["label"],
+                correct_label,
+                datetime.now(timezone.utc).isoformat(),
+                notes,
+            ),
         )
 
 
